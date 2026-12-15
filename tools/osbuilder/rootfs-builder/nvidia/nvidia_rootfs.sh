@@ -280,11 +280,17 @@ install_nvidia_driver_packages() {
 	popd >> /dev/null
 }
 
-# Everything install_nvidia_driver_packages() resolves before it installs
-# anything. The archive name carries no version, so without this a BUILD_DIR
-# that survives between builds keeps serving a tree pinned to whatever
-# versions.yaml said when it was first created.
+# Everything that lands in the stage one archive. install_nvidia_driver_packages()
+# installs the NVIDIA packages on top of the distro rootfs prepared by
+# setup_rootfs(), and stage two unpacks that whole tree from the cache, so the
+# pre-populated runtime payloads and builder scripts must key the cache as well
+# as the package pins. Otherwise a local BUILD_DIR keeps serving a tree with a
+# stale agent/CoCo/pause payload even after those inputs are updated.
 nvidia_stage_one_fingerprint() {
+	local kernel_modules_tarball="${BUILD_DIR}/kata-static-kernel-nvidia-gpu"
+	nvidia_stack_has dragonball && kernel_modules_tarball+="-dragonball-experimental"
+	kernel_modules_tarball+="-modules.tar.zst"
+
 	{
 		echo "${NVIDIA_GPU_STACK:?}"
 		get_package_version_from_kata_yaml "externals.nvidia.ctk.version"
@@ -307,6 +313,21 @@ nvidia_stage_one_fingerprint() {
 			echo "${driver_repo_url}"
 			echo "${driver_repo_pkg}"
 		fi
+		local file
+		for file in \
+			"${SCRIPT_DIR}/nvidia_chroot.sh" \
+			"${SCRIPT_DIR}/nvidia_rootfs.sh" \
+			"${script_dir}/rootfs.sh" \
+			"${AGENT_TARBALL}" \
+			"${AGENT_SOURCE_BIN}" \
+			"${GUEST_HOOKS_TARBALL}" \
+			"${PAUSE_IMAGE_TARBALL}" \
+			"${COCO_GUEST_COMPONENTS_TARBALL}" \
+			"${kernel_modules_tarball}"; do
+			if [[ -n "${file}" ]]; then
+				sha256sum "${file}" | cut -d' ' -f1
+			fi
+		done
 	} | sha256sum | cut -d' ' -f1
 }
 
