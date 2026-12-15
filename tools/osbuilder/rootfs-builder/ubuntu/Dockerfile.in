@@ -77,7 +77,8 @@ RUN ARCH=$(uname -m); \
 	esac; \
     rustup target add "${rust_arch}-unknown-linux-${libc}"
 
-# pin cosign to 3.0.2
+# pin cosign to 3.0.2, pre-seeded in the build context to avoid slow/flaky GitHub downloads
+COPY cosign_3.0.2_amd64.deb cosign_checksums.txt /tmp/cosign/
 RUN ARCH=$(uname -m); \
 	cosign_arch=""; \
 	case "${ARCH}" in \
@@ -85,10 +86,7 @@ RUN ARCH=$(uname -m); \
 		"x86_64") cosign_arch="amd64" ;; \
 		*) echo "Unsupported architecture for cosign: ${ARCH}" && exit 0 ;; \
 	esac; \
-	curl -O -L "https://github.com/sigstore/cosign/releases/download/v3.0.2/cosign_3.0.2_${cosign_arch}.deb" && \
-	# In order to avoid the chicken-egg problem of the need of cosign to verify the cosign binary, \
-	# let's verify the checksum instead. \
-	curl -O -L "https://github.com/sigstore/cosign/releases/download/v3.0.2/cosign_checksums.txt" && \
-	grep -F ${cosign_arch}.deb cosign_checksums.txt | sha256sum --check - && \
+	cd /tmp/cosign; \
+	grep -F "cosign_3.0.2_${cosign_arch}.deb" cosign_checksums.txt | sha256sum --check - && \
 	dpkg -i "cosign_3.0.2_${cosign_arch}.deb" && \
-	rm -f "cosign_3.0.2_${cosign_arch}.deb"* cosign_checksum*.txt
+	rm -rf /tmp/cosign
