@@ -750,9 +750,11 @@ install_image() {
 		fi
 
 		# Both the standard and NVIDIA confidential images bake the CoCo
-		# guest components (including the pause bundle) into the rootfs.
+		# guest components and pause image into the rootfs, so factor them
+		# into the cache key.
 		latest_artefact+="-$(get_latest_coco_guest_components_artefact_and_builder_image_version)"
 		latest_artefact+="-$(get_coco_guest_components_tarball_checksum)"
+		latest_artefact+="-$(get_latest_pause_image_artefact_and_builder_image_version)"
 	fi
 
 	if [[ "${variant}" == "nvidia-gpu" ]]; then
@@ -807,13 +809,15 @@ install_image() {
 
 	if [[ -n "${variant}" ]]; then
 		# Both the standard confidential image and the NVIDIA confidential
-		# image bake the CoCo guest components (including the pause bundle)
-		# into the rootfs, so each stays a usable standalone monolithic CoCo image.
+		# image bake the CoCo guest components + pause image into the
+		# rootfs, so each stays a usable standalone monolithic CoCo image.
 		# The runtime-rs split path instead ships these in the separately published
 		# CoCo extension image (rootfs-image-coco-extension).
 		if [[ "${variant}" == *confidential ]]; then
 			COCO_GUEST_COMPONENTS_TARBALL="$(get_coco_guest_components_tarball_path)"
 			export COCO_GUEST_COMPONENTS_TARBALL
+			PAUSE_IMAGE_TARBALL="$(get_pause_image_tarball_path)"
+			export PAUSE_IMAGE_TARBALL
 		fi
 	fi
 
@@ -1103,6 +1107,7 @@ install_initrd() {
 		fi
 		latest_artefact+="-$(get_latest_coco_guest_components_artefact_and_builder_image_version)"
 		latest_artefact+="-$(get_coco_guest_components_tarball_checksum)"
+		latest_artefact+="-$(get_latest_pause_image_artefact_and_builder_image_version)"
 	fi
 
 	if [[ "${variant}" == "nvidia-gpu" ]]; then
@@ -1133,6 +1138,8 @@ install_initrd() {
 		if [[ "${variant}" == *confidential ]]; then
 			COCO_GUEST_COMPONENTS_TARBALL="$(get_coco_guest_components_tarball_path)"
 			export COCO_GUEST_COMPONENTS_TARBALL
+			PAUSE_IMAGE_TARBALL="$(get_pause_image_tarball_path)"
+			export PAUSE_IMAGE_TARBALL
 		fi
 	else
 		# Vanilla initrd uses kata-agent as /sbin/init (no systemd), except on s390x.
