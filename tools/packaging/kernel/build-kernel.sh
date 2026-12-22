@@ -594,7 +594,11 @@ install_kata() {
 	fi
 
 	if [[ ${gpu_vendor} != "" ]]; then
-		suffix="-${gpu_vendor}-gpu${suffix}"
+		# NVIDIA GPU support is part of the default dragonball-experimental
+		# kernel, which must keep its existing output name.
+		if [[ ${build_type} != "dragonball-experimental" || ${gpu_vendor} != "${VENDOR_NVIDIA}" ]]; then
+			suffix="-${gpu_vendor}-gpu${suffix}"
+		fi
 	fi
 
 	if [[ ${KERNEL_DEBUG_ENABLED} == "yes" ]]; then
@@ -718,6 +722,11 @@ main() {
 				info "dragonball-experimental kernel patches are only tested on 6.18.x kernel now, other kernel version may cause confliction"
 			fi
 		fi
+	fi
+
+	if [[ ${build_type} == "dragonball-experimental" ]] && [[ -z "${gpu_vendor}" ]]; then
+		info "Enabling NVIDIA GPU support for dragonball-experimental kernel by default"
+		gpu_vendor="${VENDOR_NVIDIA}"
 	fi
 
 	# If not kernel version take it from versions.yaml
